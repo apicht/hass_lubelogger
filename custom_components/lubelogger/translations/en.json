@@ -37,12 +37,14 @@
     "step": {
       "init": {
         "title": "LubeLogger Options",
-        "description": "Configure the distance unit used in your LubeLogger instance.",
+        "description": "Configure the units used for distance and fuel economy.",
         "data": {
-          "distance_unit": "Distance unit"
+          "distance_unit": "Distance unit",
+          "fuel_economy_unit": "Fuel economy unit"
         },
         "data_description": {
-          "distance_unit": "The unit your LubeLogger instance uses for odometer readings. LubeLogger reports miles when either \"Use imperial calculation for fuel mileage (MPG)\" or \"Use UK MPG calculation\" is enabled in its Formatting settings, and kilometers when both are off."
+          "distance_unit": "The unit your LubeLogger instance uses for odometer readings. LubeLogger reports miles when either \"Use imperial calculation for fuel mileage (MPG)\" or \"Use UK MPG calculation\" is enabled in its Formatting settings, and kilometers when both are off.",
+          "fuel_economy_unit": "The unit to show fuel economy in. Choose UK MPG or L/100 km if you log fuel in liters, or US MPG if you log it in US gallons. Electric vehicles always show distance per kWh."
         }
       }
     }
@@ -75,6 +77,13 @@
         "miles": "Miles",
         "kilometers": "Kilometers"
       }
+    },
+    "fuel_economy_unit": {
+      "options": {
+        "mpg_uk": "UK MPG",
+        "mpg_us": "US MPG",
+        "l_100km": "L/100 km"
+      }
     }
   },
   "entity": {
@@ -99,6 +108,18 @@
       },
       "next_reminder": {
         "name": "Next Reminder"
+      },
+      "fuel_economy": {
+        "name": "Last Fill-up Fuel Economy"
+      },
+      "average_fuel_economy": {
+        "name": "Average Fuel Economy"
+      },
+      "monthly_spend": {
+        "name": "Spend This Month"
+      },
+      "last_month_spend": {
+        "name": "Spend Last Month"
       }
     }
   },

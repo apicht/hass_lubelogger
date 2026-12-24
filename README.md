@@ -10,6 +10,8 @@ A Home Assistant custom integration for [LubeLogger](https://github.com/hargata/
 
 - **Multi-vehicle support** - Each vehicle appears as a separate device in Home Assistant
 - **Cost tracking sensors** - Monitor service, repair, upgrade, tax, and fuel costs
+- **Fuel economy** - Latest and average MPG, L/100 km, or distance per kWh
+- **Monthly spend** - This month's and last month's totals, broken down by category
 - **Odometer tracking** - View last reported odometer reading
 - **Reminder integration** - See upcoming maintenance reminders with due dates and distances
 - **Services for automation** - Add odometer records, fuel/charging records, and reminders via Home Assistant automations
@@ -90,6 +92,16 @@ To start clean, delete the sensor's long-term statistics under **Developer
 Tools** → **Statistics** before or after correcting the unit. There is nothing to
 fix if the unit was already right.
 
+### Fuel Economy Unit
+
+Choose UK MPG, US MPG or L/100 km under **Settings** → **Devices & Services** →
+**LubeLogger** → **Configure**. The unit also tells the integration how you log
+fuel: liters for UK MPG and L/100 km, US gallons for US MPG.
+
+Until you choose one, kilometers give L/100 km. Miles give UK MPG if Home
+Assistant's country is the United Kingdom or its currency is GBP, and US MPG
+otherwise. Electric vehicles always show mi/kWh or km/kWh.
+
 ### OIDC Users
 
 If you use OIDC (OpenID Connect) for LubeLogger web login, the API still requires Basic Authentication credentials. You'll need to create a dedicated API user:
@@ -121,6 +133,24 @@ For each vehicle, the integration creates the following sensors:
 | Gas Record Cost | Total cost of all fuel/charging records | Monetary |
 | Odometer | Last reported odometer reading | Distance |
 | Next Reminder | Description of the next upcoming reminder | - |
+| Last Fill-up Fuel Economy | Economy at the most recent full fill-up | - |
+| Average Fuel Economy | Average across all fill-ups, as LubeLogger calculates it | - |
+| Spend This Month | Total cost of records dated in the current calendar month | Monetary |
+| Spend Last Month | Total cost of records dated in the previous calendar month | Monetary |
+
+### Fuel Economy
+
+LubeLogger works out economy between full fill-ups, so Last Fill-up Fuel
+Economy keeps its value after a partial or missed fill-up. Its `last_date` and `last_odometer`
+attributes show which fill-up it came from. Both sensors are unknown until there
+are two suitable fill-ups, and for vehicles tracked by engine hours.
+
+### Monthly Spend Attributes
+
+Both totals are broken down as `gas`, `service`, `repair`, `upgrade` and `tax`.
+Spend This Month goes back to zero at the first update of a new month. If any
+category cannot be read, both sensors are unknown rather than showing a total that
+is too low.
 
 ### Gas Record Cost Attributes
 

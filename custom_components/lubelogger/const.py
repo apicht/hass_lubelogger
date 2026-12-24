@@ -21,6 +21,14 @@ API_ADD_GAS: Final = "/api/vehicle/gasrecords/add"
 API_ADD_REMINDER: Final = "/api/vehicle/reminders/add"
 API_GET_GAS: Final = "/api/vehicle/gasrecords"
 
+# Monthly spend category -> endpoint. Gas is fetched in full separately.
+API_COST_RECORDS: Final = {
+    "service": "/api/vehicle/servicerecords",
+    "repair": "/api/vehicle/repairrecords",
+    "upgrade": "/api/vehicle/upgraderecords",
+    "tax": "/api/vehicle/taxrecords",
+}
+
 # Sensor keys
 SENSOR_SERVICE_COST: Final = "service_record_cost"
 SENSOR_REPAIR_COST: Final = "repair_record_cost"
@@ -29,10 +37,15 @@ SENSOR_TAX_COST: Final = "tax_record_cost"
 SENSOR_GAS_COST: Final = "gas_record_cost"
 SENSOR_ODOMETER: Final = "last_reported_odometer"
 SENSOR_NEXT_REMINDER: Final = "next_reminder"
+SENSOR_FUEL_ECONOMY: Final = "fuel_economy"
+SENSOR_AVERAGE_FUEL_ECONOMY: Final = "average_fuel_economy"
+SENSOR_MONTHLY_SPEND: Final = "monthly_spend"
+SENSOR_LAST_MONTH_SPEND: Final = "last_month_spend"
 
 # Unit type markers for dynamic unit resolution
 UNIT_TYPE_CURRENCY: Final = "currency"
 UNIT_TYPE_DISTANCE: Final = "distance"
+UNIT_TYPE_FUEL_ECONOMY: Final = "fuel_economy"
 
 # Options flow
 CONF_DISTANCE_UNIT: Final = "distance_unit"
@@ -42,6 +55,10 @@ CONF_DISTANCE_UNIT: Final = "distance_unit"
 CONF_DISTANCE_UNIT_CONFIRMED: Final = "distance_unit_confirmed"
 DISTANCE_UNIT_MILES: Final = "miles"
 DISTANCE_UNIT_KILOMETERS: Final = "kilometers"
+CONF_FUEL_ECONOMY_UNIT: Final = "fuel_economy_unit"
+FUEL_ECONOMY_MPG_UK: Final = "mpg_uk"
+FUEL_ECONOMY_MPG_US: Final = "mpg_us"
+FUEL_ECONOMY_L_100KM: Final = "l_100km"
 
 # Repairs
 ISSUE_DISTANCE_UNIT_UNCONFIRMED: Final = "distance_unit_unconfirmed"
