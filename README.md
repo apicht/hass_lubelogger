@@ -121,6 +121,8 @@ For each vehicle, the integration creates the following sensors:
 | Gas Record Cost | Total cost of all fuel/charging records | Monetary |
 | Odometer | Last reported odometer reading | Distance |
 | Next Reminder | Description of the next upcoming reminder | - |
+| Second Reminder | The most pressing of the other reminders | - |
+| Third Reminder | The next most pressing after that | - |
 
 ### Gas Record Cost Attributes
 
@@ -133,12 +135,19 @@ The Gas Record Cost sensor includes attributes from the most recent fuel/chargin
 
 **Note:** Use `last_odometer` instead of the Odometer sensor when calculating distance driven between fill-ups. The Odometer sensor reflects the latest reading from any record type (service, tax, etc.), which can cause incorrect fuel economy calculations.
 
-### Next Reminder Attributes
+### Second and Third Reminder
 
-The Next Reminder sensor includes additional attributes:
+Next Reminder is LubeLogger's own choice: the soonest by date, leaving out any
+that are overdue. Second and Third Reminder cover the rest, ordered by urgency
+(overdue first), then due date, then distance left. They are unknown when a
+vehicle has no more reminders.
+
+### Reminder Attributes
+
+All three reminder sensors include additional attributes:
 
 - `reminder_id` - LubeLogger reminder ID
-- `urgency` - Urgency level (e.g., "NotUrgent", "Urgent", "VeryUrgent")
+- `urgency` - Urgency level (e.g., "NotUrgent", "Urgent", "VeryUrgent", "PastDue")
 - `metric` - Tracking method ("Date", "Odometer", or "Both")
 - `due_date` - When the reminder is due
 - `due_odometer` - Odometer reading when due
