@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -18,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_DUE_DATE,
@@ -34,7 +36,12 @@ from .const import (
     ATTR_URGENCY,
     DISTANCE_UNIT_KILOMETERS,
     DOMAIN,
+    FUEL_ECONOMY_L_100KM,
+    SENSOR_AVERAGE_FUEL_ECONOMY,
+    SENSOR_FUEL_ECONOMY,
     SENSOR_GAS_COST,
+    SENSOR_LAST_MONTH_SPEND,
+    SENSOR_MONTHLY_SPEND,
     SENSOR_NEXT_REMINDER,
     SENSOR_ODOMETER,
     SENSOR_REPAIR_COST,
@@ -43,9 +50,11 @@ from .const import (
     SENSOR_UPGRADE_COST,
     UNIT_TYPE_CURRENCY,
     UNIT_TYPE_DISTANCE,
+    UNIT_TYPE_FUEL_ECONOMY,
 )
 from .coordinator import LubeLoggerDataUpdateCoordinator
-from .util import resolve_distance_unit
+from .stats import FuelEconomy, convert_fuel_economy
+from .util import resolve_distance_unit, resolve_fuel_economy_unit
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -98,6 +107,22 @@ def _get_gas_record_attributes(gas_record: dict[str, Any] | None) -> dict[str, A
         ATTR_LAST_DATE: gas_record.get("date"),
         ATTR_LAST_FUEL_CONSUMED: gas_record.get("fuelConsumed"),
         ATTR_LAST_COST: gas_record.get("cost"),
+    }
+
+
+def _get_fuel_economy(data: dict[str, Any]) -> FuelEconomy:
+    """Return a vehicle's fuel economy, empty when it could not be calculated."""
+    return data.get("fuelEconomy") or FuelEconomy()
+
+
+def _get_fuel_economy_attributes(data: dict[str, Any]) -> dict[str, Any]:
+    """Return which fill-up the latest fuel economy figure came from."""
+    record = _get_fuel_economy(data).latest_record
+    if not record:
+        return {}
+    return {
+        ATTR_LAST_DATE: record.get("date"),
+        ATTR_LAST_ODOMETER: record.get("odometer"),
     }
 
 
@@ -167,6 +192,45 @@ SENSOR_DESCRIPTIONS: tuple[LubeLoggerSensorEntityDescription, ...] = (
             else None
         ),
         attributes_fn=lambda data: _get_reminder_attributes(data.get("nextReminder")),
+    ),
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_FUEL_ECONOMY,
+        translation_key=SENSOR_FUEL_ECONOMY,
+        icon="mdi:gas-station",
+        state_class=SensorStateClass.MEASUREMENT,
+        unit_type=UNIT_TYPE_FUEL_ECONOMY,
+        suggested_display_precision=2,
+        value_fn=lambda data: _get_fuel_economy(data).latest,
+        attributes_fn=_get_fuel_economy_attributes,
+    ),
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_AVERAGE_FUEL_ECONOMY,
+        translation_key=SENSOR_AVERAGE_FUEL_ECONOMY,
+        icon="mdi:gas-station",
+        state_class=SensorStateClass.MEASUREMENT,
+        unit_type=UNIT_TYPE_FUEL_ECONOMY,
+        suggested_display_precision=2,
+        value_fn=lambda data: _get_fuel_economy(data).average,
+    ),
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_MONTHLY_SPEND,
+        translation_key=SENSOR_MONTHLY_SPEND,
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.TOTAL,
+        unit_type=UNIT_TYPE_CURRENCY,
+        suggested_display_precision=2,
+        value_fn=lambda data: data.get("monthlySpend", {}).get("total"),
+        attributes_fn=lambda data: data.get("monthlySpend", {}).get("breakdown", {}),
+    ),
+    # No state class: a finished month is not a running total to accumulate.
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_LAST_MONTH_SPEND,
+        translation_key=SENSOR_LAST_MONTH_SPEND,
+        device_class=SensorDeviceClass.MONETARY,
+        unit_type=UNIT_TYPE_CURRENCY,
+        suggested_display_precision=2,
+        value_fn=lambda data: data.get("lastMonthSpend", {}).get("total"),
+        attributes_fn=lambda data: data.get("lastMonthSpend", {}).get("breakdown", {}),
     ),
 )
 
@@ -245,7 +309,31 @@ class LubeLoggerSensor(CoordinatorEntity[LubeLoggerDataUpdateCoordinator], Senso
     def native_value(self) -> Any:
         """Return the state of the sensor."""
         vehicle_data = self.coordinator.data.get(self._vehicle_id, {})
-        return self.entity_description.value_fn(vehicle_data)
+        value = self.entity_description.value_fn(vehicle_data)
+        if (
+            self.entity_description.unit_type == UNIT_TYPE_FUEL_ECONOMY
+            and not vehicle_data.get("isElectric")
+        ):
+            options = self.coordinator.config_entry.options
+            return convert_fuel_economy(
+                value,
+                resolve_distance_unit(self.hass, options),
+                resolve_fuel_economy_unit(self.hass, options),
+            )
+        return value
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Return the start of the month for the monthly spend sensor.
+
+        Tells long-term statistics that the drop back to zero is a new month.
+        """
+        if self.entity_description.key != SENSOR_MONTHLY_SPEND:
+            return None
+        vehicle_data = self.coordinator.data.get(self._vehicle_id, {})
+        if not (spend := vehicle_data.get("monthlySpend")):
+            return None
+        return dt_util.start_of_local_day(spend["month_start"])
 
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -255,6 +343,8 @@ class LubeLoggerSensor(CoordinatorEntity[LubeLoggerDataUpdateCoordinator], Senso
         - Currency sensors use hass.config.currency
         - Distance sensors use the unit configured in integration options,
           falling back to Home Assistant's unit system when unset
+        - Fuel economy sensors use the configured economy unit, or distance per
+          kWh for electric vehicles
         """
         if self.entity_description.unit_type == UNIT_TYPE_CURRENCY:
             return self.hass.config.currency or "USD"
@@ -266,6 +356,17 @@ class LubeLoggerSensor(CoordinatorEntity[LubeLoggerDataUpdateCoordinator], Senso
             if distance_unit == DISTANCE_UNIT_KILOMETERS:
                 return UnitOfLength.KILOMETERS
             return UnitOfLength.MILES
+
+        if self.entity_description.unit_type == UNIT_TYPE_FUEL_ECONOMY:
+            options = self.coordinator.config_entry.options
+            if self.coordinator.data.get(self._vehicle_id, {}).get("isElectric"):
+                is_metric = (
+                    resolve_distance_unit(self.hass, options)
+                    == DISTANCE_UNIT_KILOMETERS
+                )
+                return "km/kWh" if is_metric else "mi/kWh"
+            economy_unit = resolve_fuel_economy_unit(self.hass, options)
+            return "L/100 km" if economy_unit == FUEL_ECONOMY_L_100KM else "mpg"
 
         return self.entity_description.native_unit_of_measurement
 

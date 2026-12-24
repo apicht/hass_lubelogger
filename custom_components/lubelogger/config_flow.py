@@ -25,13 +25,16 @@ from .api import (
 from .const import (
     CONF_DISTANCE_UNIT,
     CONF_DISTANCE_UNIT_CONFIRMED,
+    CONF_FUEL_ECONOMY_UNIT,
     CONF_URL,
     DOMAIN,
 )
 from .util import (
     default_distance_unit,
     distance_unit_selector,
+    fuel_economy_unit_selector,
     resolve_distance_unit,
+    resolve_fuel_economy_unit,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -202,7 +205,7 @@ class LubeLoggerOptionsFlowHandler(OptionsFlow):
     ) -> ConfigFlowResult:
         """Manage the options.
 
-        Allows users to configure the distance unit used in their LubeLogger instance.
+        Allows users to configure the units used for distance and fuel economy.
         """
         if user_input is not None:
             # Saving the form is an explicit choice, so the unit is no longer a
@@ -223,6 +226,12 @@ class LubeLoggerOptionsFlowHandler(OptionsFlow):
                         CONF_DISTANCE_UNIT,
                         default=current_unit,
                     ): distance_unit_selector(),
+                    vol.Required(
+                        CONF_FUEL_ECONOMY_UNIT,
+                        default=resolve_fuel_economy_unit(
+                            self.hass, self.config_entry.options
+                        ),
+                    ): fuel_economy_unit_selector(),
                 }
             ),
         )

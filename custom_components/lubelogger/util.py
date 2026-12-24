@@ -13,7 +13,15 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util.unit_system import METRIC_SYSTEM
 
-from .const import CONF_DISTANCE_UNIT, DISTANCE_UNIT_KILOMETERS, DISTANCE_UNIT_MILES
+from .const import (
+    CONF_DISTANCE_UNIT,
+    CONF_FUEL_ECONOMY_UNIT,
+    DISTANCE_UNIT_KILOMETERS,
+    DISTANCE_UNIT_MILES,
+    FUEL_ECONOMY_L_100KM,
+    FUEL_ECONOMY_MPG_UK,
+    FUEL_ECONOMY_MPG_US,
+)
 
 
 def default_distance_unit(hass: HomeAssistant) -> str:
@@ -39,6 +47,32 @@ def resolve_distance_unit(hass: HomeAssistant, options: Mapping[str, Any]) -> st
     than to a hardcoded imperial default (issue #2).
     """
     return options.get(CONF_DISTANCE_UNIT) or default_distance_unit(hass)
+
+
+def resolve_fuel_economy_unit(hass: HomeAssistant, options: Mapping[str, Any]) -> str:
+    """Return the unit to show fuel economy in.
+
+    Until one is chosen, kilometers imply L/100 km, and miles imply UK MPG for a
+    British Home Assistant install or US MPG anywhere else.
+    """
+    if unit := options.get(CONF_FUEL_ECONOMY_UNIT):
+        return unit
+    if resolve_distance_unit(hass, options) == DISTANCE_UNIT_KILOMETERS:
+        return FUEL_ECONOMY_L_100KM
+    if hass.config.country == "GB" or hass.config.currency == "GBP":
+        return FUEL_ECONOMY_MPG_UK
+    return FUEL_ECONOMY_MPG_US
+
+
+def fuel_economy_unit_selector() -> SelectSelector:
+    """Return the fuel economy unit dropdown, labelled from translations."""
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[FUEL_ECONOMY_MPG_UK, FUEL_ECONOMY_MPG_US, FUEL_ECONOMY_L_100KM],
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key=CONF_FUEL_ECONOMY_UNIT,
+        )
+    )
 
 
 def distance_unit_selector() -> SelectSelector:

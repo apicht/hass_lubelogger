@@ -12,6 +12,7 @@ from .const import (
     API_ADD_GAS,
     API_ADD_ODOMETER,
     API_ADD_REMINDER,
+    API_COST_RECORDS,
     API_GET_GAS,
     API_VEHICLE_INFO,
     API_VEHICLES,
@@ -175,6 +176,25 @@ class LubeLoggerApiClient:
             "GET",
             API_GET_GAS,
             params={"vehicleId": vehicle_id},
+        )
+
+    async def get_cost_records(
+        self, vehicle_id: int, category: str, start_date: str
+    ) -> list[dict[str, Any]]:
+        """Get a vehicle's records in one cost category from a date onwards.
+
+        Args:
+            vehicle_id: The ID of the vehicle.
+            category: A key of API_COST_RECORDS (e.g., "service").
+            start_date: Earliest record date (YYYY-MM-DD format).
+
+        Returns:
+            List of record dictionaries.
+        """
+        return await self._request(
+            "GET",
+            API_COST_RECORDS[category],
+            params={"vehicleId": vehicle_id, "startDate": start_date},
         )
 
     async def add_odometer_record(

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     LubeLoggerApiClient,
@@ -16,7 +18,8 @@ from .api import (
     LubeLoggerAuthError,
     LubeLoggerConnectionError,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import API_COST_RECORDS, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .stats import calculate_fuel_economy, sum_month
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +68,7 @@ class LubeLoggerDataUpdateCoordinator(DataUpdateCoordinator[dict[int, dict[str, 
             - Cost totals (service, repair, upgrade, tax, gas)
             - Last reported odometer
             - Next reminder info
+            - Fuel economy, and this and last month's spend
 
         Raises:
             ConfigEntryAuthFailed: If authentication fails (triggers reauth).
@@ -122,9 +126,11 @@ class LubeLoggerDataUpdateCoordinator(DataUpdateCoordinator[dict[int, dict[str, 
                                 vehicle_id,
                                 gas_records,
                             )
-                        elif gas_records:
-                            # Last record in the list is the most recent
-                            data[vehicle_id]["lastGasRecord"] = gas_records[-1]
+                        else:
+                            if gas_records:
+                                # Last record in the list is the most recent
+                                data[vehicle_id]["lastGasRecord"] = gas_records[-1]
+                            await self._async_add_stats(data[vehicle_id], gas_records)
                     except LubeLoggerApiError as err:
                         _LOGGER.warning(
                             "Failed to fetch gas records for vehicle %s: %s",
@@ -149,3 +155,58 @@ class LubeLoggerDataUpdateCoordinator(DataUpdateCoordinator[dict[int, dict[str, 
             raise UpdateFailed(f"Error communicating with API: {err}") from err
         except LubeLoggerApiError as err:
             raise UpdateFailed(f"Error fetching data: {err}") from err
+
+    async def _async_add_stats(
+        self, vehicle: dict[str, Any], gas_records: list[dict[str, Any]]
+    ) -> None:
+        """Add fuel economy and monthly spend to a vehicle's data.
+
+        Each figure is left out if it cannot be worked out in full: a monthly
+        total missing a category would look valid while being too low.
+        """
+        vehicle_id = vehicle["id"]
+
+        # Hour-based vehicles have no distance to work economy out from.
+        if not vehicle.get("useHours"):
+            try:
+                vehicle["fuelEconomy"] = calculate_fuel_economy(gas_records)
+            except (AttributeError, TypeError, ValueError) as err:
+                _LOGGER.warning(
+                    "Could not calculate fuel economy for vehicle %s: %s",
+                    vehicle_id,
+                    err,
+                )
+
+        month_start: date = dt_util.now().date().replace(day=1)
+        last_month_start = (month_start - timedelta(days=1)).replace(day=1)
+        try:
+            records = {"gas": gas_records}
+            for category in API_COST_RECORDS:
+                records[category] = await self.client.get_cost_records(
+                    vehicle_id, category, last_month_start.isoformat()
+                )
+            vehicle.update(
+                monthlySpend=_monthly_spend(records, month_start),
+                lastMonthSpend=_monthly_spend(records, last_month_start),
+            )
+        except (LubeLoggerApiError, AttributeError, TypeError, ValueError) as err:
+            _LOGGER.warning(
+                "Could not calculate monthly spend for vehicle %s: %s",
+                vehicle_id,
+                err,
+            )
+
+
+def _monthly_spend(
+    records: dict[str, list[dict[str, Any]]], month_start: date
+) -> dict[str, Any]:
+    """Return one month's total spend and its breakdown by category."""
+    breakdown = {
+        category: round(sum_month(category_records, month_start), 2)
+        for category, category_records in records.items()
+    }
+    return {
+        "total": round(sum(breakdown.values()), 2),
+        "breakdown": breakdown,
+        "month_start": month_start,
+    }
