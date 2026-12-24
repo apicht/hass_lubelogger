@@ -51,6 +51,7 @@ def _client(vehicle_info: Any, vehicles: list[dict[str, Any]] | None = None) -> 
     client.get_vehicles.return_value = vehicles or [TWO_VEHICLES[0]]
     client.get_vehicle_info.return_value = vehicle_info
     client.get_gas_records.return_value = []
+    client.get_reminders.return_value = []
     return client
 
 

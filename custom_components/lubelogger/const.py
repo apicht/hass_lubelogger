@@ -20,6 +20,7 @@ API_ADD_ODOMETER: Final = "/api/vehicle/odometerrecords/add"
 API_ADD_GAS: Final = "/api/vehicle/gasrecords/add"
 API_ADD_REMINDER: Final = "/api/vehicle/reminders/add"
 API_GET_GAS: Final = "/api/vehicle/gasrecords"
+API_GET_REMINDERS: Final = "/api/vehicle/reminders"
 
 # Sensor keys
 SENSOR_SERVICE_COST: Final = "service_record_cost"
@@ -29,6 +30,8 @@ SENSOR_TAX_COST: Final = "tax_record_cost"
 SENSOR_GAS_COST: Final = "gas_record_cost"
 SENSOR_ODOMETER: Final = "last_reported_odometer"
 SENSOR_NEXT_REMINDER: Final = "next_reminder"
+SENSOR_SECOND_REMINDER: Final = "second_reminder"
+SENSOR_THIRD_REMINDER: Final = "third_reminder"
 
 # Unit type markers for dynamic unit resolution
 UNIT_TYPE_CURRENCY: Final = "currency"
@@ -51,7 +54,7 @@ SERVICE_ADD_ODOMETER: Final = "add_odometer_record"
 SERVICE_ADD_GAS: Final = "add_gas_record"
 SERVICE_ADD_REMINDER: Final = "add_reminder"
 
-# Attribute keys for next_reminder sensor
+# Attribute keys for the reminder sensors
 ATTR_REMINDER_ID: Final = "reminder_id"
 ATTR_URGENCY: Final = "urgency"
 ATTR_METRIC: Final = "metric"

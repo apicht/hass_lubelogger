@@ -38,8 +38,10 @@ from .const import (
     SENSOR_NEXT_REMINDER,
     SENSOR_ODOMETER,
     SENSOR_REPAIR_COST,
+    SENSOR_SECOND_REMINDER,
     SENSOR_SERVICE_COST,
     SENSOR_TAX_COST,
+    SENSOR_THIRD_REMINDER,
     SENSOR_UPGRADE_COST,
     UNIT_TYPE_CURRENCY,
     UNIT_TYPE_DISTANCE,
@@ -58,10 +60,10 @@ class LubeLoggerSensorEntityDescription(SensorEntityDescription):
 
 
 def _get_reminder_attributes(reminder: dict[str, Any] | None) -> dict[str, Any]:
-    """Extract reminder attributes from the nextReminder object.
+    """Extract reminder attributes from a LubeLogger reminder.
 
     Args:
-        reminder: The nextReminder dictionary from vehicle info.
+        reminder: The reminder dictionary.
 
     Returns:
         Dictionary of reminder attributes for the sensor.
@@ -79,6 +81,12 @@ def _get_reminder_attributes(reminder: dict[str, Any] | None) -> dict[str, Any]:
         ATTR_DUE_DISTANCE: reminder.get("dueDistance"),
         ATTR_TAGS: reminder.get("tags"),
     }
+
+
+def _get_following_reminder(data: dict[str, Any], index: int) -> dict[str, Any]:
+    """Return a reminder after the next one, empty when there is none."""
+    reminders = data.get("followingReminders", [])
+    return reminders[index] if index < len(reminders) else {}
 
 
 def _get_gas_record_attributes(gas_record: dict[str, Any] | None) -> dict[str, Any]:
@@ -167,6 +175,24 @@ SENSOR_DESCRIPTIONS: tuple[LubeLoggerSensorEntityDescription, ...] = (
             else None
         ),
         attributes_fn=lambda data: _get_reminder_attributes(data.get("nextReminder")),
+    ),
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_SECOND_REMINDER,
+        translation_key=SENSOR_SECOND_REMINDER,
+        icon="mdi:bell-outline",
+        value_fn=lambda data: _get_following_reminder(data, 0).get("description"),
+        attributes_fn=lambda data: _get_reminder_attributes(
+            _get_following_reminder(data, 0)
+        ),
+    ),
+    LubeLoggerSensorEntityDescription(
+        key=SENSOR_THIRD_REMINDER,
+        translation_key=SENSOR_THIRD_REMINDER,
+        icon="mdi:bell-outline",
+        value_fn=lambda data: _get_following_reminder(data, 1).get("description"),
+        attributes_fn=lambda data: _get_reminder_attributes(
+            _get_following_reminder(data, 1)
+        ),
     ),
 )
 
@@ -273,7 +299,7 @@ class LubeLoggerSensor(CoordinatorEntity[LubeLoggerDataUpdateCoordinator], Senso
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return additional state attributes.
 
-        Used by the next_reminder sensor to expose reminder details.
+        Used by the reminder sensors to expose reminder details.
         """
         if self.entity_description.attributes_fn is None:
             return None
